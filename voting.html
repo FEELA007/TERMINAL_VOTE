@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TERMINAL VOTE // v2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neo-green: #CCFF00;
+            --neo-yellow: #FAFF00;
+            --black: #000000;
+        }
+
+        body {
+            background-color: var(--black);
+            color: var(--neo-green);
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            overflow-x: hidden;
+        }
+
+        /* CRT Scanline Effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            z-index: 100;
+            background-size: 100% 4px;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        .neo-border {
+            border: 4px solid var(--neo-green);
+        }
+
+        .neo-button {
+            background: var(--neo-green);
+            color: var(--black);
+            border: none;
+            padding: 1rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.1s;
+            display: block;
+            width: 100%;
+            text-align: center;
+        }
+
+        .neo-button:hover {
+            background: var(--neo-yellow);
+            box-shadow: 0 0 20px var(--neo-yellow);
+        }
+
+        input, select {
+            background: #0a0a0a;
+            border: 2px solid var(--neo-green);
+            color: var(--neo-green);
+            padding: 12px;
+            width: 100%;
+            outline: none;
+            font-family: 'Space Mono', monospace;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--neo-yellow);
+            color: var(--neo-yellow);
+        }
+
+        .result-card-winner {
+            background-color: var(--neo-green);
+            color: var(--black) !important;
+            border: 4px solid var(--neo-green);
+        }
+
+        .result-card-standard {
+            background-color: transparent;
+            color: var(--neo-green);
+            border: 2px solid var(--neo-green);
+        }
+
+        .error-msg {
+            color: #ff0033;
+            background: rgba(255, 0, 51, 0.1);
+            border: 1px solid #ff0033;
+            padding: 10px;
+            margin-bottom: 15px;
+            display: none;
+            font-size: 0.75rem;
+        }
+
+        .voter-tag {
+            background: var(--neo-yellow);
+            color: var(--black);
+            padding: 4px 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="app" class="w-full max-w-lg p-8 neo-border bg-black relative z-10">
+        <!-- Content Injected Here -->
+    </div>
+
+    <script>
+        let players = [];
+        let currentVoterIndex = 0;
+        let votes = [];
+
+        const app = document.getElementById('app');
+
+        function setupCount() {
+            app.innerHTML = `
+                <div class="space-y-6">
+                    <h1 class="text-4xl font-black mb-8 underline">SYSTEM_BOOT</h1>
+                    <div class="space-y-2">
+                        <label class="block text-sm">TOTAL_PLAYER_COUNT:</label>
+                        <input type="number" id="playerCount" min="3" value="3" class="text-2xl font-bold">
+                    </div>
+                    <button onclick="handleCount()" class="neo-button text-xl">INITIALIZE_LIST</button>
+                </div>
+            `;
+        }
+
+        function showNames(count) {
+            let inputs = '';
+            for (let i = 1; i <= count; i++) {
+                inputs += `
+                    <div class="flex items-center gap-4 mb-4">
+                        <span class="text-neo-yellow font-bold">${i.toString().padStart(2, '0')}</span>
+                        <input type="text" placeholder="OPERATIVE_NAME" class="player-name-input uppercase">
+                    </div>`;
+            }
+            app.innerHTML = `
+                <h1 class="text-2xl font-black mb-6">ENTRY_PROTOCOL</h1>
+                <div class="max-h-[50vh] overflow-y-auto mb-8 pr-2">
+                    ${inputs}
+                </div>
+                <button onclick="handleNames()" class="neo-button text-xl">LOCK_NAMES</button>
+            `;
+        }
+
+        function showPrivacy() {
+            const voter = players[currentVoterIndex];
+            app.innerHTML = `
+                <div class="text-center space-y-8 py-10">
+                    <div class="text-5xl font-black" style="color: var(--neo-yellow)">! SECURE !</div>
+                    <p class="text-xl">PASS DEVICE TO:<br>
+                       <span class="text-4xl text-white font-bold bg-green-900 px-4">${voter}</span>
+                    </p>
+                    <p class="text-xs opacity-60">ENCRYPTION ACTIVE. NO PEEKING.</p>
+                    <button onclick="showVote()" class="neo-button">I AM ${voter} // OPEN BALLOT</button>
+                </div>
+            `;
+        }
+
+        function showVote() {
+            const voter = players[currentVoterIndex];
+            const options = players.filter(p => p !== voter);
+            const optionsHtml = options.map(p => `<option value="${p}">${p}</option>`).join('');
+
+            app.innerHTML = `
+                <div class="space-y-8">
+                    <div class="flex justify-between items-start border-b border-neo-green pb-4">
+                        <div>
+                            <span class="voter-tag text-xs">LOGGED_IN:</span>
+                            <h2 class="text-3xl font-black mt-2 text-white">${voter}</h2>
+                        </div>
+                        <div class="text-right font-bold text-xl text-neo-yellow">
+                            ${currentVoterIndex + 1}/${players.length}
+                        </div>
+                    </div>
+
+                    <div id="duplicateError" class="error-msg text-center">
+                        ERROR: DUPLICATE_SELECTION_DETECTED. YOU MUST VOTE FOR TWO DIFFERENT OPERATIVES.
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-neo-yellow">PRIMARY_TARGET</label>
+                            <select id="v1" class="text-xl font-bold">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-neo-yellow">SECONDARY_TARGET</label>
+                            <select id="v2" class="text-xl font-bold">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                    </div>
+
+                    <button onclick="handleVote()" class="neo-button text-2xl py-6">SUBMIT_VOTES</button>
+                </div>
+            `;
+        }
+
+        function showResults() {
+            const scores = {};
+            players.forEach(p => scores[p] = 0);
+            votes.forEach(v => { scores[v.v1]++; scores[v.v2]++; });
+
+            const sorted = Object.entries(scores)
+                .map(([name, count]) => ({ name, count }))
+                .sort((a, b) => b.count - a.count);
+
+            // Logic to show top 2, and more if there's a tie
+            const winners = [];
+            const topScore = sorted[0].count;
+            const secondScore = sorted[1] ? sorted[1].count : 0;
+            
+            sorted.forEach((p, i) => {
+                // Keep if in top 2 positions or if score matches the 2nd place score
+                if (i < 2 || p.count === secondScore) {
+                    winners.push(p);
+                }
+            });
+
+            const resultsHtml = winners.map((p, i) => `
+                <div class="flex justify-between items-center p-5 mb-4 ${p.count === topScore ? 'result-card-winner' : 'result-card-standard'}">
+                    <span class="text-2xl font-black">${p.name}</span>
+                    <span class="text-3xl font-black">${p.count} PTS</span>
+                </div>
+            `).join('');
+
+            app.innerHTML = `
+                <div class="space-y-6">
+                    <h1 class="text-4xl font-black mb-8 underline text-neo-yellow">FINAL_VERDICT</h1>
+                    <div class="py-4">
+                        ${resultsHtml}
+                    </div>
+                    <button onclick="location.reload()" class="neo-button">TERMINATE_SESSION_AND_REBOOT</button>
+                </div>
+            `;
+        }
+
+        // --- Controller Logic ---
+
+        function handleCount() {
+            const c = document.getElementById('playerCount').value;
+            if (c < 3) return alert("MINIMUM 3 PLAYERS REQUIRED");
+            showNames(c);
+        }
+
+        function handleNames() {
+            const inputs = document.querySelectorAll('.player-name-input');
+            players = Array.from(inputs).map(i => i.value.trim().toUpperCase()).filter(n => n !== "");
+            if (players.length < inputs.length) return alert("CRITICAL_ERROR: EMPTY_NAME_FIELDS");
+            showPrivacy();
+        }
+
+        function handleVote() {
+            const val1 = document.getElementById('v1').value;
+            const val2 = document.getElementById('v2').value;
+            const errorBox = document.getElementById('duplicateError');
+
+            // NEW: Anti-Duplicate Validation
+            if (val1 === val2) {
+                errorBox.style.display = 'block';
+                return;
+            }
+
+            errorBox.style.display = 'none';
+            votes.push({ v1: val1, v2: val2 });
+
+            if (currentVoterIndex < players.length - 1) {
+                currentVoterIndex++;
+                showPrivacy();
+            } else {
+                showResults();
+            }
+        }
+
+        setupCount();
+    </script>
+</body>
+</html>
